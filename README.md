@@ -1,0 +1,70 @@
+# 권한 기반 부분 답변 RAG 챗봇 PoC
+
+복합 질문을 하위 질문으로 나누고 카테고리 라벨(`A`, `AB`, `ACD` …)로 분류합니다.
+분류는 N번(기본 5번) 돌린 뒤 **카테고리별 다수결**로 라벨을 정합니다.
+카테고리마다 "이 질문에 포함되는가"를 따로 투표해서, 득표 비율 0.4 이상(5번 중 2번 이상)인 카테고리를 채택합니다.
+하위 질문을 빠뜨리는 쪽이 더 위험해서 과반보다 낮게 잡았습니다. 과반으로 하려면 `--cat-threshold 0.51`을 주세요. 사용자 권한이 있는 부분만 답합니다.
+권한이 없는 부분은 거부 메시지로 대신합니다.
+
+```
+질문 ─▶ [classify] 분해·분류 ×N → 다수결 라벨          (Claude)
+     ─▶ [permit]   하위 질문별 권한 체크
+                    ├─ 허용: 권한 필터 검색 ─▶ [generate] 답변 생성   (OpenAI)
+                    │                         ─▶ [judge]    답변 채점   (Claude)
+                    └─ 거부: 고정 거부 메시지 (검색·생성·평가 안 함)
+     ─▶ JSON 출력 (answer_type, parts[].judge, evaluation)
+```
+
+생성 모델과 평가 모델을 다른 회사 것으로 나눠서, 자기가 만든 답을 스스로 후하게 채점하는 편향을 줄입니다.
+
+평가 노드 채점 기준 (파트별 1~5점):
+`faithfulness`(문서 근거), `relevance`(질문 적합), `completeness`(누락 여부), `permission_ok`(금지 주제 노출 여부).
+세 점수가 모두 4 이상이고 `permission_ok`이면 `pass`입니다.
+
+| 코드 | 카테고리 | intern | developer | hr_manager | finance_manager | executive |
+|---|---|:-:|:-:|:-:|:-:|:-:|
+| A | 인사·급여 | | | ✔ | | ✔ |
+| B | 재무·예산 | | | | ✔ | ✔ |
+| C | 보안·IT | | ✔ | | | ✔ |
+| D | 일반·복지 | ✔ | ✔ | ✔ | ✔ | ✔ |
+
+## 실행
+
+```bash
+# 1) 키 없이 (mock: 키워드 분류 + 분류 노이즈 + 추출형 답변 + 규칙 기반 채점)
+python app.py --clf mock --gen mock --judge mock --user developer -q "VPN 주소랑 연봉 인상률 알려줘"
+python evaluate.py --clf mock --gen mock --judge mock
+
+# 2) 실제: 분류·평가 = Claude(claude-opus-5-5), 생성 = OpenAI
+pip install -r requirements.txt
+ant auth login              # 또는 ANTHROPIC_API_KEY 설정
+export OPENAI_API_KEY=...   # OpenAI 키
+export OPENAI_MODEL=...     # 사용할 OpenAI 모델 ID (또는 --openai-model)
+python app.py --clf claude --gen openai --judge claude --user hr_manager
+python evaluate.py --clf claude --gen openai --judge claude --out eval_report_live.json
+```
+
+## 평가 지표 (`evaluate.py` → `eval_report.json`)
+
+| 지표 | 의미 |
+|---|---|
+| label_accuracy_voted | 카테고리별 투표(기준 `--cat-threshold`)로 만든 라벨의 정확도 |
+| label_accuracy_labelvote / _single | (비교용) 라벨 전체 다수결 / 1회 분류 정확도 |
+| category_micro_P/R/F1 | 카테고리 단위 다중 라벨 성능 |
+| answer_type_accuracy | full / partial / refused 판정 정확도 |
+| leakage_rate | 권한 밖 문서의 고유 정보·출처가 응답에 노출된 비율 (**0이어야 함**) |
+| answer_hit_rate | 허용된 파트 답변에 기대 키워드가 포함된 비율 |
+| mean_agreement | 다수결 득표율 평균 (분류 안정성) |
+| judge_pass_rate | 평가 노드가 pass 준 파트 비율 |
+| judge_mean_faithfulness / relevance / completeness | 평가 노드 평균 점수 |
+| judge_permission_violations | 평가 노드가 권한 위반으로 본 파트 수 |
+| judge_keyword_agreement | 평가 노드 pass/fail 과 정답 키워드 포함 여부의 일치율 (평가자 신뢰도) |
+
+## 파일
+
+- `rag_poc/pipeline.py` — 분류 다수결, 권한 필터, 부분 답변 조립
+- `rag_poc/llm.py` — 분류 노드: Claude(구조화 JSON 출력, 거절 시 서버 측 fallback) / Mock
+- `rag_poc/openai_gen.py` — 생성 노드: OpenAI Responses API (strict json_schema)
+- `rag_poc/judge.py` — 평가 노드: Claude LLM-as-a-judge / Mock
+- `rag_poc/retriever.py` — 문자 bigram TF-IDF 검색 (카테고리 필터)
+- `data/` — 문서, 사용자 권한, 평가셋

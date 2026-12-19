@@ -1,0 +1,7 @@
+{
+  "intern":          {"name": "인턴",        "allowed": ["D"]},
+  "developer":       {"name": "개발자",      "allowed": ["C", "D"]},
+  "hr_manager":      {"name": "인사담당자",  "allowed": ["A", "D"]},
+  "finance_manager": {"name": "재무담당자",  "allowed": ["B", "D"]},
+  "executive":       {"name": "임원",        "allowed": ["A", "B", "C", "D"]}
+}

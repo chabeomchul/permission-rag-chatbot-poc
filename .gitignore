@@ -1,0 +1,5 @@
+# evaluate.py 결과물 (--out으로 바꾼 이름 포함)
+eval_report*.json
+
+# 파이썬 실행 캐시
+__pycache__/
