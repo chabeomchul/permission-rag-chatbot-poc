@@ -103,7 +103,7 @@ def _schema_decompose(codes: list[str]) -> dict:
     }
 
 
-SCHEMA_ANSWER = {
+SCHEMA_ANSWER: dict[str, object] = {
     "type": "object",
     "properties": {
         "answers": {
