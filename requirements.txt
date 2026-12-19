@@ -3,3 +3,4 @@
 anthropic>=0.70     # classifier node (--clf claude), judge node (--judge claude)
 openai>=2.0         # generator node (--gen openai)
 python-dotenv>=1.0  # load API keys from .env
+streamlit>=1.57      # web chat UI (streamlit run streamlit_app.py)

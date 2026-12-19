@@ -43,6 +43,17 @@ python app.py --clf claude --gen openai --judge claude --user hr_manager
 python evaluate.py --clf claude --gen openai --judge claude --out eval_report_live.json
 ```
 
+## 웹 채팅 화면 (Streamlit)
+
+```bash
+streamlit run streamlit_app.py      # 브라우저에서 http://localhost:8501
+```
+
+- 사이드바에서 사용자 권한(인턴~임원)을 바꿔 가며 같은 질문에 답이 어떻게 달라지는지 볼 수 있습니다.
+- 노드별 백엔드(분류·생성·평가), 분류 반복 횟수, 카테고리 채택 기준도 사이드바에서 바꿉니다.
+  `Mock (무료)`를 고르면 요금 없이 흐름만 확인할 수 있습니다.
+- 답변마다 처리 과정(분류 득표, 권한 확인, 생성, 평가 점수)과 원본 JSON을 펼쳐 볼 수 있습니다.
+
 ## API 키 관리
 
 키는 프로젝트 루트의 `.env`에 둡니다. `app.py`와 `evaluate.py`가 시작할 때 자동으로 읽습니다.
@@ -67,6 +78,7 @@ python evaluate.py --clf claude --gen openai --judge claude --out eval_report_li
 
 ## 파일
 
+- `streamlit_app.py` — 웹 채팅 화면
 - `rag_poc/pipeline.py` — 분류 다수결, 권한 필터, 부분 답변 조립
 - `rag_poc/llm.py` — 분류 노드: Claude(구조화 JSON 출력, 거절 시 서버 측 fallback) / Mock
 - `rag_poc/openai_gen.py` — 생성 노드: OpenAI Responses API (strict json_schema)
