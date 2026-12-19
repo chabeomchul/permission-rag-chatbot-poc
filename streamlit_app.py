@@ -34,6 +34,7 @@ ANSWER_TYPE: dict[str, tuple[str, BadgeColor, str]] = {
     "full": (":material/task_alt:", "green", "전체 답변"),
     "partial": (":material/rule:", "orange", "부분 답변"),
     "refused": (":material/block:", "red", "답변 불가"),
+    "no_info": (":material/help:", "gray", "문서 없음"),
 }
 NODE_LABELS = {"mock": "Mock (무료)", "claude": "Claude", "openai": "OpenAI", "none": "끄기"}
 SUGGESTIONS = {
@@ -156,16 +157,23 @@ with st.sidebar:
     st.caption("볼 수 있는 카테고리: " + ", ".join(f"{c} {categories[c]['name']}" for c in allowed))
 
     st.subheader("노드 설정")
-    clf = st.segmented_control("분류", ["mock", "claude"], format_func=lambda k: NODE_LABELS[k],
-                               default="claude" if has_claude else "mock", required=True, key="clf")
-    gen = st.segmented_control("생성", ["mock", "openai", "claude"], format_func=lambda k: NODE_LABELS[k],
-                               default="openai" if has_openai else "mock", required=True, key="gen")
-    judge = st.segmented_control("평가", ["none", "mock", "claude"], format_func=lambda k: NODE_LABELS[k],
-                                 default="claude" if has_claude else "mock", required=True, key="judge")
+    # API 키가 있는 백엔드만 선택지에 보인다 → 키 없이 배포하면 자동으로 Mock 전용
+    claude_opt = ["claude"] if has_claude else []
+    openai_opt = ["openai"] if has_openai else []
+    clf = st.segmented_control("분류", ["mock", *claude_opt], format_func=lambda k: NODE_LABELS[k],
+                               default=(claude_opt or ["mock"])[0], required=True, key="clf")
+    gen = st.segmented_control("생성", ["mock", *openai_opt, *claude_opt], format_func=lambda k: NODE_LABELS[k],
+                               default=(openai_opt or claude_opt or ["mock"])[0], required=True, key="gen")
+    judge = st.segmented_control("평가", ["none", "mock", *claude_opt], format_func=lambda k: NODE_LABELS[k],
+                                 default=(claude_opt or ["mock"])[0], required=True, key="judge")
     votes = st.slider("분류 반복 횟수", 1, 7, 5, key="votes")
     threshold = st.slider("카테고리 채택 기준 (득표 비율)", 0.2, 1.0, 0.4, 0.1, key="threshold",
                           help="이 비율 이상 나온 카테고리를 질문에 포함된 것으로 봅니다.")
-    if "claude" in (clf, gen, judge) or gen == "openai":
+    if not (has_claude or has_openai):
+        st.info("이 공개 시연본은 요금이 나가지 않도록 Mock(키워드 규칙) 노드만 켜 두었습니다. "
+                "실제 LLM(Claude) 결과는 시연 영상과 평가 요약 PDF에서 볼 수 있습니다.",
+                icon=":material/info:")
+    elif "claude" in (clf, gen, judge) or gen == "openai":
         st.caption(":material/paid: 실제 API를 쓰는 노드가 있어 질문마다 요금이 나갑니다.")
 
 
