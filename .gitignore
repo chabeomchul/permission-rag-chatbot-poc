@@ -3,3 +3,6 @@ eval_report*.json
 
 # 파이썬 실행 캐시
 __pycache__/
+
+# API 키 (견본 .env.example 은 커밋)
+.env

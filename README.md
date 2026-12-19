@@ -37,12 +37,17 @@ python evaluate.py --clf mock --gen mock --judge mock
 
 # 2) 실제: 분류·평가 = Claude(claude-opus-5-5), 생성 = OpenAI
 pip install -r requirements.txt
-ant auth login              # 또는 ANTHROPIC_API_KEY 설정
-export OPENAI_API_KEY=...   # OpenAI 키
-export OPENAI_MODEL=...     # 사용할 OpenAI 모델 ID (또는 --openai-model)
+cp .env.example .env        # .env 에 OPENAI_API_KEY, OPENAI_MODEL, (필요시) ANTHROPIC_API_KEY 입력
+ant auth login              # ANTHROPIC_API_KEY 대신 쓸 수 있음 (이 경우 --clf/--judge claude 를 명시)
 python app.py --clf claude --gen openai --judge claude --user hr_manager
 python evaluate.py --clf claude --gen openai --judge claude --out eval_report_live.json
 ```
+
+## API 키 관리
+
+키는 프로젝트 루트의 `.env`에 둡니다. `app.py`와 `evaluate.py`가 시작할 때 자동으로 읽습니다.
+`.env`는 `.gitignore`에 들어 있어 커밋되지 않습니다. 어떤 값이 필요한지는 `.env.example`을 보세요.
+터미널에서 이미 설정한 환경변수가 있으면 `.env`보다 그 값이 우선합니다.
 
 ## 평가 지표 (`evaluate.py` → `eval_report.json`)
 
@@ -66,5 +71,6 @@ python evaluate.py --clf claude --gen openai --judge claude --out eval_report_li
 - `rag_poc/llm.py` — 분류 노드: Claude(구조화 JSON 출력, 거절 시 서버 측 fallback) / Mock
 - `rag_poc/openai_gen.py` — 생성 노드: OpenAI Responses API (strict json_schema)
 - `rag_poc/judge.py` — 평가 노드: Claude LLM-as-a-judge / Mock
+- `rag_poc/env.py` — `.env` 로딩
 - `rag_poc/retriever.py` — 문자 bigram TF-IDF 검색 (카테고리 필터)
 - `data/` — 문서, 사용자 권한, 평가셋

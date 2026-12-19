@@ -21,6 +21,7 @@ import json
 import sys
 from pathlib import Path
 
+from rag_poc.env import load_env
 from rag_poc.pipeline import RagChatbot
 from rag_poc.store import DATA_DIR
 
@@ -34,6 +35,7 @@ def expected_answer_type(label: str, allowed: set[str]) -> str:
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    load_env()  # .env → 환경변수 (auto 모드 판단보다 먼저)
     ap = argparse.ArgumentParser()
     ap.add_argument("--clf", choices=["auto", "mock", "claude"], default="auto")
     ap.add_argument("--gen", choices=["auto", "mock", "openai", "claude"], default="auto")

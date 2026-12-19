@@ -7,11 +7,13 @@ import argparse
 import json
 import sys
 
+from rag_poc.env import load_env
 from rag_poc.pipeline import RagChatbot
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    load_env()  # .env → 환경변수 (auto 모드 판단보다 먼저)
     ap = argparse.ArgumentParser()
     ap.add_argument("--user", default="developer")
     ap.add_argument("-q", "--question")
