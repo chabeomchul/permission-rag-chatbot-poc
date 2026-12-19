@@ -104,10 +104,14 @@ class RagChatbot:
         return sorted(merged, key=order)
 
     # 2~4) 권한 확인 → 허용 부분만 검색/생성 → 거부 부분은 고정 메시지
-    def ask(self, question: str, user_id: str) -> dict:
+    def ask(self, question: str, user_id: str, on_stage=None) -> dict:
+        """on_stage(stage) 콜백: 각 노드 시작 직전에 'classify' | 'permit' | 'generate' | 'judge' 로 호출."""
+        notify = on_stage or (lambda stage: None)
         user = self.users[user_id]
         allowed = set(user["allowed"])
+        notify("classify")
         cls = self.classify(question)
+        notify("permit")
 
         results, to_answer = [], []
         for i, sq in enumerate(cls["sub_questions"]):
@@ -125,6 +129,8 @@ class RagChatbot:
             results.append(row)
 
         answerable = [it for it in to_answer if it["contexts"]]
+        if answerable:
+            notify("generate")
         generated = {a["index"]: a for a in self.generator.answer(answerable)} if answerable else {}
         for it in to_answer:
             row = results[it["index"]]
@@ -136,6 +142,8 @@ class RagChatbot:
             else:
                 row.update(status="no_info", answer=NO_INFO_MSG)
 
+        if self.judge and any(r["status"] == "answered" for r in results):
+            notify("judge")
         evaluation = self._evaluate(results, to_answer, allowed)
 
         statuses = {r["status"] for r in results}
