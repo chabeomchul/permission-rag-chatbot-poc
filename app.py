@@ -4,6 +4,7 @@
   python app.py --clf claude --gen openai --judge claude ...       # 노드별 백엔드 지정
 """
 import argparse
+import io
 import json
 import sys
 
@@ -12,7 +13,8 @@ from rag_poc.pipeline import RagChatbot
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):  # 윈도우 콘솔에서 한글 출력
+        sys.stdout.reconfigure(encoding="utf-8")
     load_env()  # .env → 환경변수 (auto 모드 판단보다 먼저)
     ap = argparse.ArgumentParser()
     ap.add_argument("--user", default="developer")

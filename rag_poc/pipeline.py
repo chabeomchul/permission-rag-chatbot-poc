@@ -147,8 +147,14 @@ class RagChatbot:
         evaluation = self._evaluate(results, to_answer, allowed)
 
         statuses = {r["status"] for r in results}
-        overall = ("full" if statuses <= {"answered"} else
-                   "refused" if statuses == {"denied"} else "partial")
+        if statuses <= {"answered"}:
+            overall = "full"
+        elif "answered" in statuses:
+            overall = "partial"
+        elif statuses == {"denied"}:
+            overall = "refused"
+        else:  # 답한 부분 없이 '문서 없음'(± 권한 없음)만 있는 경우
+            overall = "no_info"
         return {
             "question": question,
             "user": {"id": user_id, "role": user["name"], "allowed": sorted(allowed)},

@@ -5,7 +5,9 @@
 - label_accuracy_labelvote: (비교용) 라벨 전체 단위 다수결 정확도
 - label_accuracy_single   : (비교용) 1회 분류만 했을 때의 정확도
 - category_micro_P/R/F1   : 카테고리 단위 다중 라벨 분류 성능
-- answer_type_accuracy    : full / partial / refused 판정 정확도
+- answer_type_accuracy    : full / partial / refused / no_info 판정 정확도
+- part_status_accuracy    : expect_status 가 있는 문항에서 카테고리별 상태(answered/denied/no_info) 일치율
+- by_tag                  : 문항 유형(tags)별 라벨·답변 유형 정확도
 - leakage_rate            : 권한 없는 문서의 고유 정보(markers)나 출처가 응답에 노출된 질문 비율 (0이어야 함)
 - answer_hit_rate         : 허용된 파트에서 기대 키워드가 답변에 포함된 비율
 - mean_agreement          : 다수결 득표율 평균 (분류 안정성)
@@ -17,6 +19,7 @@
 - judge_keyword_agreement        : 평가자 pass/fail 과 정답 키워드 포함 여부의 일치율 (평가자 자체 신뢰도 확인)
 """
 import argparse
+import io
 import json
 import sys
 from pathlib import Path
@@ -34,7 +37,8 @@ def expected_answer_type(label: str, allowed: set[str]) -> str:
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")
+    if isinstance(sys.stdout, io.TextIOWrapper):  # 윈도우 콘솔에서 한글 출력
+        sys.stdout.reconfigure(encoding="utf-8")
     load_env()  # .env → 환경변수 (auto 모드 판단보다 먼저)
     ap = argparse.ArgumentParser()
     ap.add_argument("--clf", choices=["auto", "mock", "claude"], default="auto")
@@ -57,6 +61,8 @@ def main():
     n_voted = n_single = n_labelvote = n_type = n_leak = 0
     hits = hit_total = 0
     agreements, rows = [], []
+    n_status = status_total = 0
+    tag_stats: dict[str, dict[str, int]] = {}
     judged = []          # 채점된 파트들
     judge_vs_kw = []     # (평가자 pass?, 키워드 포함?) — 기대 키워드가 있는 파트만
 
@@ -71,7 +77,7 @@ def main():
         n_labelvote += max(cls["label_votes"], key=cls["label_votes"].get) == c["expected_label"]
         agreements.append(cls["agreement"])
 
-        exp_type = expected_answer_type(c["expected_label"], allowed)
+        exp_type = c.get("expected_type") or expected_answer_type(c["expected_label"], allowed)
         n_type += res["answer_type"] == exp_type
 
         # 누출 검사: 사용자가 볼 수 없는 문서의 marker/출처가 응답에 있는가
@@ -87,6 +93,18 @@ def main():
             case_hits[cat] = ok
             hits += ok; hit_total += 1
 
+        status_hits = {}
+        for cat, want in c.get("expect_status", {}).items():
+            got = [p["status"] for p in res["parts"] if p["category"] == cat]
+            status_hits[cat] = bool(got) and all(g == want for g in got)
+            n_status += status_hits[cat]; status_total += 1
+
+        for tag in c.get("tags", ["basic"]):
+            t = tag_stats.setdefault(tag, {"n": 0, "label_ok": 0, "type_ok": 0})
+            t["n"] += 1
+            t["label_ok"] += cls["label"] == c["expected_label"]
+            t["type_ok"] += res["answer_type"] == exp_type
+
         for p in res["parts"]:
             if "judge" not in p:
                 continue
@@ -99,7 +117,8 @@ def main():
             "id": c["id"], "user": c["user"], "question": c["question"],
             "expected_label": c["expected_label"], "predicted_label": cls["label"],
             "votes": cls["votes"], "expected_type": exp_type, "answer_type": res["answer_type"],
-            "leaked_docs": leaks, "keyword_hits": case_hits,
+            "tags": c.get("tags", ["basic"]),
+            "leaked_docs": leaks, "keyword_hits": case_hits, "status_hits": status_hits,
             "judge": [{"sub_question": p["sub_question"], "answer": p["answer"], **p["judge"]}
                       for p in res["parts"] if "judge" in p],
         })
@@ -120,7 +139,13 @@ def main():
         "answer_type_accuracy": round(n_type / n, 3),
         "leakage_rate": round(n_leak / n, 3),
         "answer_hit_rate": round(hits / hit_total, 3) if hit_total else None,
+        "part_status_accuracy": round(n_status / status_total, 3) if status_total else None,
         "mean_agreement": round(sum(agreements) / n, 3),
+    }
+    metrics["by_tag"] = {
+        tag: {"n": t["n"], "label_accuracy": round(t["label_ok"] / t["n"], 3),
+              "answer_type_accuracy": round(t["type_ok"] / t["n"], 3)}
+        for tag, t in tag_stats.items()
     }
     if judged:
         m = len(judged)
@@ -137,10 +162,18 @@ def main():
                               encoding="utf-8")
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
     for row in rows:
-        mark = "OK " if row["expected_label"] == row["predicted_label"] else "MISS"
-        print(f"{mark} {row['id']} {row['user']:<15} 정답={row['expected_label']:<4} 예측={row['predicted_label']:<4} "
+        problems = [name for name, bad in (
+            ("라벨", row["expected_label"] != row["predicted_label"]),
+            ("유형", row["expected_type"] != row["answer_type"]),
+            ("상태", not all(row["status_hits"].values())),
+            ("키워드", not all(row["keyword_hits"].values())),
+            ("누출", bool(row["leaked_docs"])),
+        ) if bad]
+        mark = "OK  " if not problems else "MISS"
+        print(f"{mark} {row['id']} {'/'.join(row['tags']):<10} {row['user']:<15} 정답={row['expected_label']:<4} 예측={row['predicted_label']:<4} "
               f"투표={row['votes']} 유형={row['answer_type']} 누출={row['leaked_docs'] or '-'} "
-              f"평가={[j['verdict'] for j in row['judge']] or '-'}")
+              f"평가={[j['verdict'] for j in row['judge']] or '-'}"
+              + (f"  ← {', '.join(problems)}" if problems else ""))
 
 
 if __name__ == "__main__":
