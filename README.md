@@ -28,6 +28,16 @@
 | C | 보안·IT | | ✔ | | | ✔ |
 | D | 일반·복지 | ✔ | ✔ | ✔ | ✔ | ✔ |
 
+## 3–4주차 산출물
+
+| 산출물 | 위치 |
+|---|---|
+| 프로토타입 링크 | https://permission-rag-chatbot-poc.streamlit.app (공개 시연본. 요금이 나가지 않도록 Mock 노드만 켜 둠) |
+| 시연 영상 | [`deliverables/차범철_3-4주차_시연영상.mp4`](deliverables/차범철_3-4주차_시연영상.mp4) (1분 26초, 무음, 세 노드 모두 Claude로 실행) |
+| 실행 로그·평가 요약 | [`deliverables/차범철_3-4주차_실행로그_평가요약.pdf`](deliverables/차범철_3-4주차_실행로그_평가요약.pdf), 원본 로그 [`deliverables/eval_run.log`](deliverables/eval_run.log) |
+
+실행 당시 OpenAI 계정에 크레딧이 없어(429), 영상과 PDF의 답변 생성은 OpenAI 대신 Claude로 했습니다.
+
 ## 실행
 
 ```bash
