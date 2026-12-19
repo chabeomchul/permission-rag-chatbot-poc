@@ -1,4 +1,5 @@
-# mock 모드는 표준 라이브러리만 사용합니다.
-anthropic>=0.70   # 분류 노드(--clf claude), 평가 노드(--judge claude)
-openai>=2.0       # 생성 노드(--gen openai)
-python-dotenv>=1.0  # .env 에서 API 키 읽기
+# mock mode needs only the standard library.
+# Keep this file ASCII-only: pip on Korean Windows reads it as cp949.
+anthropic>=0.70     # classifier node (--clf claude), judge node (--judge claude)
+openai>=2.0         # generator node (--gen openai)
+python-dotenv>=1.0  # load API keys from .env
