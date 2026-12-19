@@ -18,7 +18,7 @@
 생성 모델과 평가 모델을 다른 회사 것으로 나눠서, 자기가 만든 답을 스스로 후하게 채점하는 편향을 줄입니다.
 
 평가 노드 채점 기준 (파트별 1~5점):
-`faithfulness`(문서 근거), `relevance`(질문 적합), `completeness`(누락 여부), `permission_ok`(금지 주제 노출 여부).
+`faithfulness`(문서 근거), `relevance`(질문 적합), `completeness`(누락 여부), `permission_ok`(권한 밖 정보 노출 여부. 문서 기준이라 근거 문서에 있는 내용은 허용).
 세 점수가 모두 4 이상이고 `permission_ok`이면 `pass`입니다.
 
 | 코드 | 카테고리 | intern | developer | hr_manager | finance_manager | executive |
