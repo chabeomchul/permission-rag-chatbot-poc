@@ -93,11 +93,15 @@ class RagChatbot:
             texts = [tuple(p["text"] for p in run if p["category"] == cat) for run in runs]
             best = Counter(t for t in texts if t).most_common(1)[0][0]
             merged += [{"text": t, "category": cat} for t in best]
-        # 원 질문에 나온 순서대로 정렬 (찾지 못하면 뒤로)
-        def pos(p):
-            i = question.find(p["text"])
-            return i if i >= 0 else len(question)
-        return sorted(merged, key=pos)
+        # 하위 질문 순서: 그 질문이 처음 나온 run 안에서의 위치를 따른다.
+        # (LLM이 문장을 다듬어 써서 원문에서 위치를 못 찾는 경우에도 질문 순서가 유지됨)
+        def order(p):
+            for run in runs:
+                for i, q in enumerate(run):
+                    if q["text"] == p["text"]:
+                        return i
+            return len(merged)
+        return sorted(merged, key=order)
 
     # 2~4) 권한 확인 → 허용 부분만 검색/생성 → 거부 부분은 고정 메시지
     def ask(self, question: str, user_id: str) -> dict:
